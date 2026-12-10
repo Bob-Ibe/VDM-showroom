@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VDM Cars | Stap in de showroom</title>
+<meta name="description" content="Bekijk de mooiste auto's van VDM Cars in 3D, hoor de motor en plan een bezichtiging in Houten.">
+<meta name="theme-color" content="#080808">
+<link rel="icon" href="img/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Michroma&family=Open+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css?v=13">
+</head>
+<body>
+
+<header class="top" id="top">
+  <a class="logo" href="#showroom" aria-label="VDM Cars"><img src="img/logo.svg" alt="VDM Cars"></a>
+  <nav class="menu" aria-label="Hoofdmenu">
+    <a href="#showroom">Showroom</a>
+    <a href="#auto">Deze auto</a>
+    <a href="#aanbod">Aanbod</a>
+    <a href="#zo-werkt-het">Zo werkt het</a>
+  </nav>
+  <a class="btn btn-line top-cta" href="https://wa.me/31646082098" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18a8 8 0 0 1-4.3-1.2l-.3-.2-2.7.7.7-2.6-.2-.3A8 8 0 1 1 12 20Z"/></svg><span>06 46 08 20 98</span></a>
+</header>
+
+<main>
+
+<section class="stage" id="showroom" aria-label="3D showroom">
+  <canvas id="stage" aria-label="3D-model van de gekozen auto, sleep om te draaien"></canvas>
+  <div class="stage-shade" aria-hidden="true"></div>
+
+  <div class="stage-head">
+    <p class="kicker">Luxury &amp; exclusive · Houten</p>
+    <h1><span id="carBrand"></span><strong id="carModel"></strong></h1>
+    <p class="tag" id="carTag"></p>
+    <ul class="chips" id="chips"></ul>
+  </div>
+
+  <button class="arrow arrow-prev" id="prev" aria-label="Vorige auto"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button>
+  <button class="arrow arrow-next" id="next" aria-label="Volgende auto"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button>
+
+  <div class="tacho" id="tacho" aria-hidden="true">
+    <svg viewBox="0 0 200 200" id="tachoSvg"></svg>
+    <div class="tacho-read"><b id="rpm">0</b><span>toeren</span></div>
+  </div>
+
+  <div class="dock">
+    <div class="drivebar" id="drivebar" hidden>
+      <div class="speedo"><b id="kmh">0</b><span>km/u</span></div>
+      <label class="throttle"><span>Snelheid</span><input type="range" id="speed" min="0" max="100" value="0" step="1" aria-label="Snelheid"></label>
+    </div>
+    <div class="actions">
+      <button class="btn btn-dark" id="btnStart"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5"/></svg><span>Start motor</span></button>
+      <button class="btn btn-hot" id="btnRev"><svg viewBox="0 0 24 24"><path d="M4 16a8 8 0 1 1 16 0"/><path d="m12 16 4-6"/></svg><span>Geef gas</span></button>
+      <button class="btn btn-dark" id="btnIn"><svg viewBox="0 0 24 24"><path d="M5 20v-7l3-6h6l4 6v7"/><path d="M5 13h13"/></svg><span>Stap in</span></button>
+      <a class="btn btn-gold" href="#afspraak"><span>Plan een bezichtiging</span></a>
+    </div>
+    <div class="thumbs" id="thumbs" role="tablist" aria-label="Kies een auto"></div>
+  </div>
+
+  <div class="inside" id="inside" hidden>
+    <div class="inside-photos" id="insidePhotos"></div>
+    <div class="inside-bar">
+      <p><span>U zit nu in de</span><b id="insideName"></b></p>
+      <div class="inside-actions">
+        <button class="btn btn-hot" id="btnRevIn"><span>Geef gas</span></button>
+        <button class="btn btn-line" id="btnOut"><span>Stap uit</span></button>
+      </div>
+    </div>
+    <p class="hint hint-in" id="hintIn">Foto's van het interieur van deze auto</p>
+  </div>
+  <div class="fade" id="fade" aria-hidden="true"></div>
+  <div class="flash" id="flash" aria-hidden="true"></div>
+  <div class="loader" id="loader" hidden role="status" aria-live="polite">
+    <div class="ld-ring"></div>
+    <div class="ld-bar"><b></b></div>
+    <p id="ldText"></p>
+  </div>
+</section>
+
+<section class="trust" aria-label="Waarom VDM Cars"><div><b>3.500 m² showroom</b><span>Centraal in Nederland, in Houten</span></div><div><b>Luxe en exclusief</b><span>Ferrari, Lamborghini, Porsche en meer</span></div><div><b>Consignatieverkoop</b><span>Wij verkopen ook uw auto</span></div><div><b>Proefrit op afspraak</b><span>De auto staat voor u klaar</span></div></section>
+
+<section class="car" id="auto">
+  <div class="wrap car-grid">
+    <div class="car-intro">
+      <p class="kicker" id="dEngine"></p>
+      <h2 id="dName"></h2>
+      <p class="lead" id="dTag"></p>
+      <dl class="spec-list" id="dSpecs"></dl>
+      <div class="sound">
+        <p>Hoor hem eerst</p>
+        <div class="sound-btns">
+          <button class="btn btn-dark" data-sound="start"><span>Koude start</span></button>
+          <button class="btn btn-hot" data-sound="rev"><span>Vol gas</span></button>
+        </div>
+        <canvas id="wave" width="600" height="70" aria-hidden="true"></canvas>
+      </div>
+    </div>
+    <div class="car-prices">
+      <h3>In het kort</h3>
+      <ul class="prices" id="dPrices"></ul>
+      <a class="more" id="dMore" href="#" target="_blank" rel="noopener">Bekijk de volledige advertentie</a>
+    </div>
+  </div>
+
+  <div class="gallery" id="gallery" aria-label="Foto's van deze auto"></div>
+
+  <div class="wrap">
+    <div class="rent" id="afspraak">
+      <div class="rent-text">
+        <p class="kicker">Afspraak</p>
+        <h2>De <span id="rName"></span> bekijken?</h2>
+        <p>Stuur een bericht naar <a href="https://wa.me/31646082098" target="_blank" rel="noopener">06 46 08 20 98</a> en u hoort snel of de auto nog beschikbaar is. Uw bericht staat al voor u klaar.</p>
+        <p class="rent-from">Vraagprijs <b id="rFrom"></b></p>
+      </div>
+      <form class="rent-form" id="rentForm">
+        <label>Wat wilt u doen?<select id="rDur"></select></label>
+        <label>Welke dag past u?<input type="date" id="rDate"></label>
+        <div class="rent-preview" id="rPreview" aria-live="polite"></div>
+        <a class="btn btn-wa" id="rSend" href="#" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18a8 8 0 0 1-4.3-1.2l-.3-.2-2.7.7.7-2.6-.2-.3A8 8 0 1 1 12 20Z"/></svg><span>Stuur bericht via WhatsApp</span></a>
+        <p class="rent-alt">Liever bellen? <a href="tel:+31888120911">088 812 0911</a></p>
+      </form>
+    </div>
+  </div>
+</section>
+
+<section class="fleet" id="aanbod">
+  <div class="wrap">
+    <p class="kicker">Aanbod</p>
+    <h2>Zes toppers uit de showroom.</h2>
+    <p class="lead">Een selectie uit het actuele aanbod. Elke auto staat in de showroom hierboven: draai hem rond, start de motor en stap in. Het volledige aanbod vindt u op <a href="https://vdmcars.nl/aanbod/" target="_blank" rel="noopener">vdmcars.nl</a>.</p>
+    <div class="cards" id="cards"></div>
+  </div>
+</section>
+
+<section class="steps" id="zo-werkt-het">
+  <div class="wrap">
+    <p class="kicker">Zo werkt het</p>
+    <h2>In drie stappen bij uw auto</h2>
+    <ol>
+      <li><b>01</b><h3>Kies uw auto</h3><p>Bekijk hem in 3D, luister naar de motor en kijk rond in het interieur.</p></li>
+      <li><b>02</b><h3>Stuur een bericht</h3><p>Eén WhatsApp naar 06 46 08 20 98 met de dag die u past. U krijgt snel antwoord.</p></li>
+      <li><b>03</b><h3>Kom langs in Houten</h3><p>De auto staat voor u klaar in de showroom aan de Waterveste, vlak bij de A27.</p></li>
+    </ol>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-grid">
+    <div>
+      <img src="img/logo.svg" alt="VDM Cars">
+      <p>Luxe, exclusieve en sportieve auto's, met service en beleving eromheen.</p>
+    </div>
+    <div>
+      <h4>Contact</h4>
+      <p>WhatsApp <a href="https://wa.me/31646082098" target="_blank" rel="noopener">06 46 08 20 98</a><br>Telefoon <a href="tel:+31888120911">088 812 0911</a><br><a href="mailto:info@vdmcars.nl">info@vdmcars.nl</a></p>
+    </div>
+    <div>
+      <h4>Showroom</h4>
+      <p>Waterveste 2<br>3992 DB Houten<br>Ma t/m vr 09.00 tot 18.00<br>Za 09.30 tot 17.00</p>
+    </div>
+  </div>
+  <p class="foot-note">Conceptontwerp voor VDM Cars. De 3D-modellen zijn een impressie, de foto's, prijzen en gegevens komen van vdmcars.nl en kunnen inmiddels gewijzigd zijn.</p>
+</footer>
+
+<div class="lightbox" id="lightbox" hidden>
+  <button class="lb-close" id="lbClose" aria-label="Sluiten">×</button>
+  <button class="arrow arrow-prev" id="lbPrev" aria-label="Vorige foto"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button>
+  <img id="lbImg" alt="">
+  <button class="arrow arrow-next" id="lbNext" aria-label="Volgende foto"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button>
+</div>
+
+<script src="js/three.min.js"></script>
+<script src="js/site.js?v=11"></script>
+<script src="js/cars.js?v=11"></script>
+<script src="js/carbuilder.js?v=11"></script>
+<script src="js/drive.js?v=11"></script>
+<script src="js/app.js?v=11"></script>
+</body>
+</html>
