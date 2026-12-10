@@ -652,7 +652,7 @@
     }
     if (mode === 'photos') return;
     orbit.idle += dt; if (!orbit.auto && orbit.idle > 7 && !drag && !drive.on) orbit.auto = true;
-    if (orbit.auto && !drag) orbit.az += dt * .14;
+    if (orbit.auto && !drag && !(car && car.rv && car.rv.hold)) orbit.az += dt * .14; /* camera staat stil tot de startknop is aangetikt */
     if (drag) orbit.goto = null;
     if (orbit.goto) { var da = Math.atan2(Math.sin(orbit.goto.az - orbit.az), Math.cos(orbit.goto.az - orbit.az)); orbit.az += da * Math.min(1, dt * 2.2); orbit.el += (orbit.goto.el - orbit.el) * Math.min(1, dt * 2.2); if (Math.abs(da) < .01) orbit.goto = null; }
     if (car.rv) stepReveal(dt);
