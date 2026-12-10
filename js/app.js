@@ -244,7 +244,8 @@
       return;
     }
     if (RV === 'lampen') { /* donker, lampen springen aan, daarna gaat het licht in de showroom omhoog */
-      r.t += dt; rvLights = r.t < .5 ? 0 : Math.min(1, (r.t - .5) / .12);
+      r.t += dt; if (!r.snd && r.t >= (SITE.mist ? .7 : .5)) { r.snd = 1; lampSound(); }
+      rvLights = r.t < .5 ? 0 : Math.min(1, (r.t - .5) / .12);
       if (!SITE.mist) { dark = 1 - ez((r.t - 1.25) / 2.5); if (r.t >= 3.9) { finishReveal(); engine.lights = Math.max(engine.lights, 1); } return; }
       /* met mist: het aangaan van de lampen is het moment, de bundels snijden door de nevel; pas daarna gaat het licht omhoog en trekt de mist langzaam weg */
       rvLights = r.t < .7 ? 0 : 1; flare = r.t < .7 ? 0 : Math.pow(Math.max(0, 1 - (r.t - .7) / .9), 2);
@@ -405,9 +406,31 @@
     stopSound();
     var a = audio[kind], src = 'audio/' + (CARS[cur].snd || CARS[cur].id) + '-' + kind + '.mp3';
     if (a.getAttribute('src') !== src) a.setAttribute('src', src);
+    a.muted = false;
     playing = kind; engine.on = true; engine.lightsT = 1; $('#tacho').classList.add('live');
     var p = a.play(); if (p && p.catch) p.catch(function () { playing = null; syncButtons(); });
     syncButtons();
+  }
+  /* startgeluid op het moment dat de lampen aangaan (alleen de eerste auto, één keer). Een browser laat geluid pas toe na een tik of klik:
+     de eerste aanraking maakt het geluid vrij, en zonder aanraking blijft het stil. */
+  var lampSnd = { done: false, free: false };
+  function lampSrc() { return 'audio/' + (CARS[0].snd || CARS[0].id) + '-start.mp3'; }
+  function lampSound() {
+    if (!SITE.revealSound || lampSnd.done || cur !== 0 || playing) return; lampSnd.done = true;
+    var a = audio.start; if (a.getAttribute('src') !== lampSrc()) a.setAttribute('src', lampSrc());
+    a.muted = false; try { a.currentTime = 0; } catch (e) { }
+    playing = 'start'; var p = a.play(); if (p && p.catch) p.catch(function () { if (playing === 'start') playing = null; syncButtons(); });
+    syncButtons();
+  }
+  if (SITE.revealSound) {
+    audio.start.preload = 'auto'; audio.start.setAttribute('src', lampSrc());
+    var freeSound = function () {
+      if (lampSnd.free) return; lampSnd.free = true; ['pointerdown', 'touchend', 'keydown'].forEach(function (ev) { window.removeEventListener(ev, freeSound, true); });
+      if (lampSnd.done || playing) return;
+      var a = audio.start; a.muted = true; var p = a.play();
+      if (p && p.then) p.then(function () { if (!playing) { a.pause(); try { a.currentTime = 0; } catch (e) { } } a.muted = false; }).catch(function () { a.muted = false; });
+    };
+    ['pointerdown', 'touchend', 'keydown'].forEach(function (ev) { window.addEventListener(ev, freeSound, true); });
   }
   ['start', 'rev'].forEach(function (k) { audio[k].addEventListener('ended', function () { if (playing === k) playing = null; syncButtons(); }); });
   function syncButtons() {
