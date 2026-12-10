@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Michroma&family=Open+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=16">
+<link rel="stylesheet" href="css/style.css?v=17">
 <script src="js/models/sizes.js?v=15"></script>
 <script src="js/modelload.js?v=15"></script>
 <script>/* de eerste auto alvast ophalen: telefoon krijgt de lichtere versie */
@@ -81,6 +81,7 @@
     <div class="ld-logo" aria-hidden="true"><img src="img/logo.svg" alt=""><img class="ld-fill" src="img/logo.svg" alt=""></div>
     <b class="ld-pct" id="ldPct" aria-hidden="true">0%</b>
     <p id="ldText" aria-live="polite">Ferrari SF90 Stradale wordt geladen</p>
+    <button class="btn btn-gold ld-go" id="ldGo" type="button">Start de motor</button>
   </div>
   <script>/* laadscherm staat er meteen: het percentage loopt al voordat de rest van de site klaar is */
   (function(){var r=window.BV_FIRST,l=document.getElementById('loader'),e=document.getElementById('ldPct');if(!r||!l)return;r.cb=function(){if(r.size&&r.loaded){var v=Math.min(94,r.loaded/r.size*94);l.style.setProperty('--p',v.toFixed(1));e.textContent=Math.round(v)+'%';}};r.cb();})();</script>
@@ -185,6 +186,6 @@
 <script src="js/cars.js?v=15"></script>
 <script src="js/carbuilder.js?v=15"></script>
 <script src="js/drive.js?v=15"></script>
-<script src="js/app.js?v=16"></script>
+<script src="js/app.js?v=17"></script>
 </body>
 </html>

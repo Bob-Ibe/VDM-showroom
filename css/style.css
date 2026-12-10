@@ -365,3 +365,7 @@ h2{font-size:clamp(24px,3.2vw,40px)}
 .loader .ld-pct{font-family:var(--disp);font-weight:400;font-size:28px;line-height:1;letter-spacing:.06em;color:#fff;font-variant-numeric:tabular-nums}
 .loader p{text-align:center}
 @media (max-width:640px){.loader{top:51%;gap:11px}.ld-logo{width:min(170px,46vw)}.loader .ld-pct{font-size:23px}.loader p{font-size:10.5px;letter-spacing:.14em;max-width:54vw;line-height:1.5}}
+.ld-go{display:none}
+.loader.go{pointer-events:auto}
+.loader.go .ld-go{display:inline-flex;margin-top:6px}
+.loader.go .ld-pct,.loader.go p{display:none}

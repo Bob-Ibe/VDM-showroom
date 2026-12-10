@@ -101,7 +101,7 @@
     else if (RV === 'streep') { car.uni.a.value.set(.94, .34, 0, 0); car.uni.s.value.set(-99, .25); car.uni.x.value.set(1, 1.0, 0); car.lines.visible = false; if (mirrorLines) mirrorLines.visible = false; floorShadow.material.opacity = 1; buildFx(); }
     else if (RV === 'mist') { car.uni.s.value.x = 99; car.lines.visible = false; if (mirrorLines) mirrorLines.visible = false; floorShadow.material.opacity = 1; buildFx(); }
     else if (RV === 'dots') { car.uni.a.value.set(0, 0, 0, 0); car.uni.s.value.set(0, 1); car.lines.visible = false; if (mirrorLines) mirrorLines.visible = false; floorShadow.material.opacity = 0; buildFx(); }
-    else if (RV === 'lampen') { car.uni.s.value.x = 99; car.lines.visible = false; if (mirrorLines) mirrorLines.visible = false; floorShadow.material.opacity = 1; dark = 1; if (SITE.mist) buildFx(); }
+    else if (RV === 'lampen') { car.uni.s.value.x = 99; car.lines.visible = false; if (mirrorLines) mirrorLines.visible = false; floorShadow.material.opacity = 1; dark = 1; if (SITE.mist) buildFx(); if (SITE.revealSound && cur === 0 && !lampSnd.done && $('#ldGo')) holdStart(); }
     else if (RV === 'blauwdruk') {
       car.uni.a.value.set(0, 1, 0, 1); car.uni.s.value.set(-99, .2); car.uni.la.value.set(1, 0, 0, 0); car.uni.lb.value.set(0, 1, 0, 1); car.uni.lw.value = .3; car.uni.l.value.set(-99, -99);
       car.lines.visible = true; if (mirrorLines) mirrorLines.visible = true; floorShadow.material.opacity = 0; buildDims();
@@ -193,8 +193,12 @@
   function dimsOpacity(o) { if (!dims || dims.userData.fx) return; dims.children.forEach(function (ch) { ch.material.opacity = ch.userData.grid ? o * .5 : o; }); }
   var loaderEl = $('#loader'), loaderT = null, ldPct = $('#ldPct'), ldRec = null, ldRaf = 0, ldT0 = 0, ldVal = (loaderEl && parseFloat(loaderEl.style.getPropertyValue('--p'))) || 0;
   function setPct(v) { ldVal = v; if (loaderEl) loaderEl.style.setProperty('--p', v.toFixed(1)); if (ldPct) ldPct.textContent = Math.round(v) + '%'; }
-  function showLoader(txt) { if (!loaderEl) return; clearTimeout(loaderT); $('#ldText').textContent = txt; if (loaderEl.hidden) setPct(0); loaderEl.hidden = false; loaderEl.classList.remove('done'); void loaderEl.offsetWidth; loaderEl.classList.add('on'); }
-  function hideLoader() { ldRec = null; if (!loaderEl || loaderEl.hidden) return; setPct(100); loaderEl.classList.add('done'); loaderT = setTimeout(function () { loaderEl.hidden = true; loaderEl.classList.remove('on', 'done'); }, 450); }
+  function showLoader(txt) { if (!loaderEl) return; clearTimeout(loaderT); $('#ldText').textContent = txt; if (loaderEl.hidden) setPct(0); loaderEl.hidden = false; loaderEl.classList.remove('done', 'go'); void loaderEl.offsetWidth; loaderEl.classList.add('on'); }
+  /* eerste auto: het laadscherm eindigt in een startknop. Die tik geeft het geluid vrij (een browser speelt geen geluid zonder tik), daarna gaan de lampen aan met het startgeluid. */
+  function holdStart() { if (!loaderEl) return; clearTimeout(loaderT); car.rv.hold = true; ldRec = null; setPct(100); loaderEl.hidden = false; loaderEl.classList.remove('done'); loaderEl.classList.add('on', 'go'); }
+  function releaseHold(sound) { if (!car || !car.rv || !car.rv.hold) return; car.rv.hold = false; hideLoader(); if (sound) { car.rv.snd = 1; car.rv.t = .45; lampSound(); } }
+  if ($('#ldGo')) $('#ldGo').onclick = function () { releaseHold(true); };
+  function hideLoader() { ldRec = null; if (!loaderEl || loaderEl.hidden) return; loaderEl.classList.remove('go'); setPct(100); loaderEl.classList.add('done'); loaderT = setTimeout(function () { loaderEl.hidden = true; loaderEl.classList.remove('on', 'done'); }, 450); }
   /* percentage: echte voortgang van het ophalen; lukt meten niet, dan loopt het rustig op */
   function ldTick() {
     ldRaf = 0; var r = ldRec; if (!r || r.done) return;
@@ -244,6 +248,7 @@
       return;
     }
     if (RV === 'lampen') { /* donker, lampen springen aan, daarna gaat het licht in de showroom omhoog */
+      if (r.hold) return; /* wacht op de startknop */
       r.t += dt; if (!r.snd && r.t >= (SITE.mist ? .7 : .5)) { r.snd = 1; lampSound(); }
       rvLights = r.t < .5 ? 0 : Math.min(1, (r.t - .5) / .12);
       if (!SITE.mist) { dark = 1 - ez((r.t - 1.25) / 2.5); if (r.t >= 3.9) { finishReveal(); engine.lights = Math.max(engine.lights, 1); } return; }
@@ -290,6 +295,7 @@
   }
   function startDrive() {
     if (!ok || !window.BVDrive || drive.on || mode !== 'show') return;
+    releaseHold(false);
     drive.starting = true; drive.pendingGas = false; drive.brul = brulTime(CARS[cur]); drive.startT = 0;
     drive.on = true; drive.stopping = false; drive.v = 0; drive.slider = 0; drive.acc = 0; drive.ramp = null; $('#speed').value = 0;
     drive.top = parseInt(specVal(CARS[cur], 'Topsnelheid'), 10) || 300;
@@ -402,6 +408,7 @@
   var engine = { level: 0, lights: 0, lightsT: 0, on: false };
   function stopSound() { ['start', 'rev'].forEach(function (k) { audio[k].pause(); try { audio[k].currentTime = 0; } catch (e) { } }); playing = null; syncButtons(); }
   function play(kind, force) {
+    releaseHold(false);
     if (!force && playing === kind && !audio[kind].paused) { stopSound(); return; }
     stopSound();
     var a = audio[kind], src = 'audio/' + (CARS[cur].snd || CARS[cur].id) + '-' + kind + '.mp3';
@@ -413,7 +420,7 @@
   }
   /* startgeluid op het moment dat de lampen aangaan (alleen de eerste auto, één keer). Een browser laat geluid pas toe na een tik of klik:
      de eerste aanraking maakt het geluid vrij, en zonder aanraking blijft het stil. */
-  var lampSnd = { done: false, free: false };
+  var lampSnd = { done: false };
   function lampSrc() { return 'audio/' + (CARS[0].snd || CARS[0].id) + '-start.mp3'; }
   function lampSound() {
     if (!SITE.revealSound || lampSnd.done || cur !== 0 || playing) return; lampSnd.done = true;
@@ -424,13 +431,6 @@
   }
   if (SITE.revealSound) {
     audio.start.preload = 'auto'; audio.start.setAttribute('src', lampSrc());
-    var freeSound = function () {
-      if (lampSnd.free) return; lampSnd.free = true; ['pointerdown', 'touchend', 'keydown'].forEach(function (ev) { window.removeEventListener(ev, freeSound, true); });
-      if (lampSnd.done || playing) return;
-      var a = audio.start; a.muted = true; var p = a.play();
-      if (p && p.then) p.then(function () { if (!playing) { a.pause(); try { a.currentTime = 0; } catch (e) { } } a.muted = false; }).catch(function () { a.muted = false; });
-    };
-    ['pointerdown', 'touchend', 'keydown'].forEach(function (ev) { window.addEventListener(ev, freeSound, true); });
   }
   ['start', 'rev'].forEach(function (k) { audio[k].addEventListener('ended', function () { if (playing === k) playing = null; syncButtons(); }); });
   function syncButtons() {
