@@ -196,7 +196,12 @@
   function showLoader(txt) { if (!loaderEl) return; clearTimeout(loaderT); $('#ldText').textContent = txt; if (loaderEl.hidden) setPct(0); loaderEl.hidden = false; loaderEl.classList.remove('done', 'go'); void loaderEl.offsetWidth; loaderEl.classList.add('on'); }
   /* eerste auto: het laadscherm eindigt in een startknop. Die tik geeft het geluid vrij (een browser speelt geen geluid zonder tik), daarna gaan de lampen aan met het startgeluid. */
   function holdStart() { if (!loaderEl) return; clearTimeout(loaderT); car.rv.hold = true; ldRec = null; setPct(100); loaderEl.hidden = false; loaderEl.classList.remove('done'); loaderEl.classList.add('on', 'go'); }
-  function releaseHold(sound) { if (!car || !car.rv || !car.rv.hold) return; car.rv.hold = false; hideLoader(); if (sound) { car.rv.snd = 1; car.rv.t = .45; lampSound(); } }
+  function releaseHold(sound) { if (!car || !car.rv || !car.rv.hold) return; car.rv.hold = false; hideLoader(); if (sound) {
+      /* de lampen gaan aan op het moment dat de motor aanslaat in de opname */
+      var e = CARS[0].env.start, mx = Math.max.apply(null, e), k = 0; while (k < e.length - 1 && e[k] < .6 * mx) k++;
+      var wait = Math.min(1.6, Math.max(.5, k / 20)), to = (SITE.startAz || 2.35) + .1, d = Math.atan2(Math.sin(to - orbit.az), Math.cos(to - orbit.az));
+      orbit.whip = { from: orbit.az, to: orbit.az + d, t: 0, dur: wait }; car.rv.snd = 1; car.rv.t = (SITE.mist ? .7 : .5) - wait; lampSound();
+    } }
   if ($('#ldGo')) $('#ldGo').onclick = function () { releaseHold(true); };
   function hideLoader() { ldRec = null; if (!loaderEl || loaderEl.hidden) return; loaderEl.classList.remove('go'); setPct(100); loaderEl.classList.add('done'); loaderT = setTimeout(function () { loaderEl.hidden = true; loaderEl.classList.remove('on', 'done'); }, 450); }
   /* percentage: echte voortgang van het ophalen; lukt meten niet, dan loopt het rustig op */
@@ -325,36 +330,36 @@
       if (!syn) {
         var AC = window.AudioContext || window.webkitAudioContext, c = new AC(); syn = { c: c };
         syn.master = c.createGain(); syn.master.gain.value = 0; syn.master.connect(c.destination);
-        syn.o1 = c.createOscillator(); syn.o1.type = 'sawtooth'; syn.o2 = c.createOscillator(); syn.o2.type = 'square';
-        syn.lp = c.createBiquadFilter(); syn.lp.type = 'lowpass'; syn.lp.frequency.value = 300; syn.eg = c.createGain(); syn.eg.gain.value = 0;
-        var g2 = c.createGain(); g2.gain.value = .45; syn.o1.connect(syn.lp); syn.o2.connect(g2); g2.connect(syn.lp); syn.lp.connect(syn.eg); syn.eg.connect(syn.master);
         var buf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = buf.getChannelData(0); for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
         syn.n = c.createBufferSource(); syn.n.buffer = buf; syn.n.loop = true; syn.bp = c.createBiquadFilter(); syn.bp.type = 'bandpass'; syn.bp.Q.value = .6; syn.wg = c.createGain(); syn.wg.gain.value = 0;
-        syn.n.connect(syn.bp); syn.bp.connect(syn.wg); syn.wg.connect(syn.master); syn.o1.start(); syn.o2.start(); syn.n.start();
+        syn.n.connect(syn.bp); syn.bp.connect(syn.wg); syn.wg.connect(syn.master); syn.n.start();
       }
-      syn.c.resume(); syn.master.gain.setTargetAtTime(1, syn.c.currentTime, .25);
+      syn.c.resume(); syn.master.gain.setTargetAtTime(1, syn.c.currentTime, .25); loadIdle(CARS[cur].snd || CARS[cur].id);
     } catch (e) { syn = null; }
   }
-  /* echte opname van de motor, doorlopend; de toon volgt het toerental */
-  function loadLoop(id) {
-    if (!syn || syn.loopId === id) return;
-    if (syn.src) { try { syn.src.stop(); } catch (e) { } syn.src = null; }
-    syn.loopId = id;
+  /* stationair draaien: een stuk uit de echte opname van deze motor, doorlopend en op de eigen toonhoogte (niets nagemaakt) */
+  function loadIdle(id) {
+    if (!syn) return;
     if (!syn.lg) { syn.lg = syn.c.createGain(); syn.lg.gain.value = 0; syn.lg.connect(syn.master); }
+    if (syn.idleId === id) return;
+    if (syn.src) { try { syn.src.stop(); } catch (e) { } syn.src = null; }
+    syn.idleId = id; syn.lg.gain.setValueAtTime(0, syn.c.currentTime);
     var use = function () {
-      var d = window.BV_LOOPS && window.BV_LOOPS[id]; if (!d || syn.loopId !== id) return;
+      var d = window.BV_IDLE && window.BV_IDLE[id]; if (!d || !syn || syn.idleId !== id || syn.src) return;
       var bin = atob(d), u8 = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-      syn.c.decodeAudioData(u8.buffer, function (buf) { if (syn.loopId !== id) return; var src = syn.c.createBufferSource(); src.buffer = buf; src.loop = true; src.playbackRate.value = .55; src.connect(syn.lg); src.start(); syn.src = src; }, function () { });
+      syn.c.decodeAudioData(u8.buffer, function (buf) { if (syn.idleId !== id || syn.src) return; var src = syn.c.createBufferSource(); src.buffer = buf; src.loop = true; src.connect(syn.lg); src.start(); syn.src = src; }, function () { });
     };
-    if (window.BV_LOOPS && window.BV_LOOPS[id]) return use();
-    var sc = document.createElement('script'); sc.src = 'js/loops/' + id + '.js?v=1'; sc.onload = use; document.head.appendChild(sc);
+    if (window.BV_IDLE && window.BV_IDLE[id]) return use();
+    var sc = document.createElement('script'); sc.src = 'js/idle/' + id + '.js?v=1'; sc.onload = use; document.head.appendChild(sc);
   }
-  function synthStop() { if (syn) syn.master.gain.setTargetAtTime(0, syn.c.currentTime, .12); }
+  function synthStop() { if (!syn) return; syn.master.gain.setTargetAtTime(0, syn.c.currentTime, .12); if (syn.lg) syn.lg.gain.setTargetAtTime(0, syn.c.currentTime, .12); syn.wg.gain.setTargetAtTime(0, syn.c.currentTime, .12); }
   function synthUpdate(rl, v, thr) {
-    if (!syn) return; var t = syn.c.currentTime, f = 34 + rl * 150;
-    syn.o1.frequency.setTargetAtTime(f, t, .05); syn.o2.frequency.setTargetAtTime(f / 2, t, .05); syn.lp.frequency.setTargetAtTime(240 + rl * 1400, t, .08);
-    if (syn.src) { syn.src.playbackRate.setTargetAtTime(.5 + rl * 1.05, t, .07); syn.lg.gain.setTargetAtTime((playing === 'start' ? .1 : .3) + thr * .26, t, .1); }
-    syn.eg.gain.setTargetAtTime(syn.src ? 0 : (playing ? .012 : .045) + thr * .035, t, .1); syn.wg.gain.setTargetAtTime(v * v * .28, t, .15); syn.bp.frequency.setTargetAtTime(350 + v * 1400, t, .15);
+    if (!syn) return; var t = syn.c.currentTime, g = 1 + thr * .35, a;
+    /* tijdens het startgeluid komt de lus pas op in de laatste tel, tijdens het gasgeluid blijft hij zacht eronder */
+    if (playing === 'start') { a = audio.start; g = a.duration && a.currentTime > a.duration - .8 ? 1 : 0; }
+    else if (playing === 'rev') g = .3;
+    if (syn.lg) syn.lg.gain.setTargetAtTime(g, t, playing === 'start' ? .18 : .25);
+    syn.wg.gain.setTargetAtTime(v * v * .12, t, .15); syn.bp.frequency.setTargetAtTime(350 + v * 1400, t, .15);
   }
 
   /* ---------- camera ---------- */
@@ -421,7 +426,7 @@
   /* startgeluid op het moment dat de lampen aangaan (alleen de eerste auto, één keer). Een browser laat geluid pas toe na een tik of klik:
      de eerste aanraking maakt het geluid vrij, en zonder aanraking blijft het stil. */
   var lampSnd = { done: false };
-  function lampSrc() { return 'audio/' + (CARS[0].snd || CARS[0].id) + '-start.mp3'; }
+  function lampSrc() { return 'audio/' + (CARS[0].snd || CARS[0].id) + (SITE.revealSound === 'intro' ? '-intro.mp3' : '-start.mp3'); }
   function lampSound() {
     if (!SITE.revealSound || lampSnd.done || cur !== 0 || playing) return; lampSnd.done = true;
     var a = audio.start; if (a.getAttribute('src') !== lampSrc()) a.setAttribute('src', lampSrc());
@@ -441,6 +446,7 @@
   function targetLevel() {
     if (!playing) return engine.on ? .06 : 0;
     var a = audio[playing], env = CARS[cur].env[playing], i = Math.floor(a.currentTime * 20);
+    if (playing === 'start' && SITE.revealSound === 'intro' && a.getAttribute('src') === lampSrc()) env = lampSnd.env || (lampSnd.env = CARS[0].env.start.slice(0, 80).concat(CARS[0].env.rev));
     return Math.max(.06, env[Math.min(env.length - 1, i)] || 0);
   }
 
@@ -652,7 +658,9 @@
     }
     if (mode === 'photos') return;
     orbit.idle += dt; if (!orbit.auto && orbit.idle > 7 && !drag && !drive.on) orbit.auto = true;
-    if (orbit.auto && !drag && !(car && car.rv && car.rv.hold)) orbit.az += dt * .14; /* camera staat stil tot de startknop is aangetikt */
+    if (orbit.whip) { /* na de tik op de startknop zwenkt de camera in het donker naar de beginhoek, daar gaan de lampen aan */
+      var ow = orbit.whip; ow.t += dt; orbit.az = ow.from + (ow.to - ow.from) * ez(ow.t / ow.dur); if (ow.t >= ow.dur || drag) orbit.whip = null;
+    } else if (orbit.auto && !drag) orbit.az += dt * .14;
     if (drag) orbit.goto = null;
     if (orbit.goto) { var da = Math.atan2(Math.sin(orbit.goto.az - orbit.az), Math.cos(orbit.goto.az - orbit.az)); orbit.az += da * Math.min(1, dt * 2.2); orbit.el += (orbit.goto.el - orbit.el) * Math.min(1, dt * 2.2); if (Math.abs(da) < .01) orbit.goto = null; }
     if (car.rv) stepReveal(dt);
@@ -679,7 +687,7 @@
     renderer.render(scene, camera);
   }
 
-  window.BVX = { orbit: orbit, select: function (i) { select(i); }, engine: engine, drive: drive, car: function () { return car; }, sound: function () { return syn ? { loop: syn.loopId, src: !!syn.src, rate: syn.src ? +syn.src.playbackRate.value.toFixed(2) : 0, gain: syn.lg ? +syn.lg.gain.value.toFixed(2) : 0, state: syn.c.state } : null; }, snap: function (dtMs) { visible = true; last = performance.now() - (dtMs || 16); frame(performance.now()); return canvas.toDataURL('image/jpeg', .8); } };
+  window.BVX = { orbit: orbit, select: function (i) { select(i); }, engine: engine, drive: drive, car: function () { return car; }, sound: function () { return syn ? { loop: syn.idleId, lg: syn.lg ? syn.lg.gain.value : null, wg: syn.wg.gain.value, osc: !!syn.o1, src: !!syn.src, rate: syn.src ? +syn.src.playbackRate.value.toFixed(2) : 0, gain: +syn.master.gain.value.toFixed(2), state: syn.c.state } : null; }, snap: function (dtMs) { visible = true; last = performance.now() - (dtMs || 16); frame(performance.now()); return canvas.toDataURL('image/jpeg', .8); } };
   /* ---------- start ---------- */
   buildLists();
   if (ok) { initThree(); resize(); window.addEventListener('resize', resize); if ('ResizeObserver' in window) new ResizeObserver(resize).observe(canvas); }
