@@ -83,7 +83,7 @@
     var cc = CARS[cur];
     if (cc.scan) {
       var md = window.BV_MODELS && window.BV_MODELS[cc.id];
-      if (!md) { car = null; showLoader(cc.brand + ' ' + cc.model + ' wordt geladen'); var want = cc.id, sc = document.createElement('script'); sc.src = 'js/models/' + cc.id + (SITE.mobileScan && window.matchMedia && window.matchMedia('(max-width: 760px)').matches ? '-m' : '') + '.js?v=' + (SITE.v || 1); sc.onload = function () { if (CARS[cur].id === want) loadCar3D(); }; sc.onerror = function () { hideLoader(); cc.scan = false; if (CARS[cur].id === want) loadCar3D(); }; document.head.appendChild(sc); return; }
+      if (!md) { car = null; showLoader(cc.brand + ' ' + cc.model + ' wordt geladen'); var want = cc.id, mk = cc.id + (window.matchMedia && window.matchMedia('(max-width: 760px)').matches ? '-m' : ''), rec = window.BVLoad('js/models/' + mk + '.js?v=' + (SITE.v || 1), (window.BV_SIZES || {})[mk]); trackLoad(rec, function (ok) { if (!ok) { hideLoader(); cc.scan = false; } if (CARS[cur].id === want) loadCar3D(); }); return; }
       hideLoader(); car = window.BVCar.buildScan(cc.id, md);
     } else car = window.BVCar.build(cc.id);
     pivot.add(car.group);
@@ -191,9 +191,24 @@
     scene.add(dims);
   }
   function dimsOpacity(o) { if (!dims || dims.userData.fx) return; dims.children.forEach(function (ch) { ch.material.opacity = ch.userData.grid ? o * .5 : o; }); }
-  var loaderEl = $('#loader'), loaderT = null;
-  function showLoader(txt) { if (!loaderEl) return; clearTimeout(loaderT); $('#ldText').textContent = txt; loaderEl.hidden = false; loaderEl.classList.remove('done'); void loaderEl.offsetWidth; loaderEl.classList.add('on'); }
-  function hideLoader() { if (!loaderEl || loaderEl.hidden) return; loaderEl.classList.add('done'); loaderT = setTimeout(function () { loaderEl.hidden = true; loaderEl.classList.remove('on', 'done'); }, 450); }
+  var loaderEl = $('#loader'), loaderT = null, ldPct = $('#ldPct'), ldRec = null, ldRaf = 0, ldT0 = 0, ldVal = (loaderEl && parseFloat(loaderEl.style.getPropertyValue('--p'))) || 0;
+  function setPct(v) { ldVal = v; if (loaderEl) loaderEl.style.setProperty('--p', v.toFixed(1)); if (ldPct) ldPct.textContent = Math.round(v) + '%'; }
+  function showLoader(txt) { if (!loaderEl) return; clearTimeout(loaderT); $('#ldText').textContent = txt; if (loaderEl.hidden) setPct(0); loaderEl.hidden = false; loaderEl.classList.remove('done'); void loaderEl.offsetWidth; loaderEl.classList.add('on'); }
+  function hideLoader() { ldRec = null; if (!loaderEl || loaderEl.hidden) return; setPct(100); loaderEl.classList.add('done'); loaderT = setTimeout(function () { loaderEl.hidden = true; loaderEl.classList.remove('on', 'done'); }, 450); }
+  /* percentage: echte voortgang van het ophalen; lukt meten niet, dan loopt het rustig op */
+  function ldTick() {
+    ldRaf = 0; var r = ldRec; if (!r || r.done) return;
+    var g = r.size && r.loaded ? Math.min(94, r.loaded / r.size * 94) : 88 * (1 - Math.exp(-(performance.now() - ldT0) / 3500));
+    if (g > ldVal) setPct(ldVal + (g - ldVal) * .25 + .05);
+    ldRaf = requestAnimationFrame(ldTick);
+  }
+  function trackLoad(rec, cb) {
+    ldRec = rec; ldT0 = performance.now();
+    var fin = function () { if (ldRec === rec) { ldRec = null; if (rec.ok) setPct(Math.max(ldVal, 97)); } setTimeout(function () { cb(rec.ok); }, rec.ok ? 50 : 0); };
+    if (rec.done) { fin(); return; }
+    rec.cb = function () { if (rec.done) { rec.cb = null; fin(); } };
+    if (!ldRaf) ldRaf = requestAnimationFrame(ldTick);
+  }
   
   function ez(t) { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); }
   function finishReveal() {
@@ -645,7 +660,7 @@
   /* ---------- start ---------- */
   buildLists();
   if (ok) { initThree(); resize(); window.addEventListener('resize', resize); if ('ResizeObserver' in window) new ResizeObserver(resize).observe(canvas); }
-  else { stageEl.classList.add('no-3d'); }
+  else { stageEl.classList.add('no-3d'); hideLoader(); }
   select(0);
   requestAnimationFrame(frame);
   setTimeout(function () { }, 6000);

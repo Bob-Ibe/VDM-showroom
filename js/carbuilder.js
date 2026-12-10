@@ -507,6 +507,8 @@
   }
 
   /* ----- gescand model (Bugatti Veyron) ----- */
+  /* compacte indexlijst: verschil met de vorige waarde, in 1 tot 3 bytes */
+  function dIdx(str, cnt) { var bin = atob(str), out = new Uint32Array(cnt), p = 0, prev = 0, i = 0, z, sh, c; while (i < cnt) { z = 0; sh = 1; do { c = bin.charCodeAt(p++); z += (c & 127) * sh; sh *= 128; } while (c & 128); prev += (z % 2) ? -(z + 1) / 2 : z / 2; out[i++] = prev; } return out; }
   function b64(str, Type) { var bin = atob(str), n = bin.length, u8 = new Uint8Array(n); for (var i = 0; i < n; i++) u8[i] = bin.charCodeAt(i); return new Type(u8.buffer); }
   function dataTex(url, srgb) { var t = new T.Texture(), im = new Image(); im.onload = function () { t.image = im; t.needsUpdate = true; }; im.src = url; t.flipY = false; t.anisotropy = 8; if (srgb) t.colorSpace = T.SRGBColorSpace; return t; }
   function buildScan(id, md) {
@@ -515,7 +517,7 @@
     for (i = 1; i < n * 3; i += 3) pos[i] -= yMin;
     var geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3));
     geo.setAttribute('normal', new T.BufferAttribute(b64(md.nor, Int8Array), 3, true)); geo.setAttribute('uv', new T.BufferAttribute(b64(md.uv, Uint16Array), 2, true));
-    geo.setIndex(new T.BufferAttribute(b64(md.idx, Uint32Array), 1));
+    geo.setIndex(new T.BufferAttribute(md.ni ? dIdx(md.idx, md.ni) : b64(md.idx, Uint32Array), 1));
     if (md.flip) geo.rotateY(Math.PI);
     var orm = dataTex(md.orm), uni = makeUni();
     var mat = new T.MeshPhysicalMaterial({ map: dataTex(md.map, true), roughnessMap: orm, metalnessMap: orm, normalMap: dataTex(md.nrm), normalScale: new T.Vector2(.22, .22), color: md.tint ? new T.Color(md.tint[0], md.tint[1], md.tint[2]) : new T.Color(1.2, 1.2, 1.2), metalness: .5, roughness: .5, clearcoat: 1, clearcoatRoughness: .035, envMapIntensity: 1.5 });
@@ -565,6 +567,8 @@
       for (q = 0; q < p.length; q += 3) { var b = Math.min(NX - 1, Math.max(0, Math.floor((p[q] + L / 2) / L * NX))), v = p[q + other]; if (hi[b] == null || v > hi[b]) hi[b] = v; if (lo[b] == null || v < lo[b]) lo[b] = v; }
       [hi, lo].forEach(function (arr, n3) { if (sides === 1 && n3) return; arr = smooth(smooth(med(arr))); for (q = 0; q < NX - 1; q++) { if (arr[q] == null || arr[q + 1] == null) continue; var xa = -L / 2 + (q + .5) / NX * L, xb = -L / 2 + (q + 1.5) / NX * L, A = [xa, 0, 0], B = [xb, 0, 0]; A[axis] = val; B[axis] = val; A[other] = arr[q]; B[other] = arr[q + 1]; out.push(A[0], A[1], A[2], B[0], B[1], B[2]); } });
     }
+    /* staat de lijntekening al in het modelbestand, dan hoeft de telefoon hem niet meer uit te rekenen */
+    if (md.lines) { var lq = b64(md.lines, Int16Array); lp = new Float32Array(lq.length); for (i = 0; i < lq.length; i++) lp[i] = lq[i] * k; } else {
     for (i = 1; i < 13; i++) ring(-L / 2 + L * i / 13);
     rails(2, 0, 1, 1); rails(2, .5, 1, 1); rails(2, -.5, 1, 1);
     [.24, .5, .76].forEach(function (f) { if (f < yTop) rails(1, f, 2, 2); });
@@ -581,30 +585,36 @@
       if (keep) lp.push(ea[i], ea[i + 1], ea[i + 2], ea[i + 3], ea[i + 4], ea[i + 5]);
     }
     eg.dispose();
+    if (window.BV_BAKE) md.__lines = lp.slice();
+    }
     var lines = makeLines(lp, uni); group.add(lines);
     var dummy = function () { return new T.MeshBasicMaterial({ color: 0x000000 }); }, H = yMax - yMin, W = zMax * 2, wheels = [];
     if (md.plates) {
       var pm = new T.MeshStandardMaterial({ map: plateTexture(), roughness: .5 }), rc = new T.Raycaster(); patchSolid(pm, uni); geo.computeBoundingSphere(); geo.computeBoundingBox();
       /* kenteken plat op de neus of de staart: het verste punt van de carrosserie onder de plaat bepaalt waar hij zit */
       var bkm = new T.MeshStandardMaterial({ color: 0x08080a, roughness: .6 }); patchSolid(bkm, uni);
-      md.plates.forEach(function (pl) {
+      md.plates.forEach(function (pl, pn) {
         var w = pl[3] || .52, h = w * .215, far = null, dir = pl[0];
-        for (var gy = -1; gy <= 1; gy++) for (var gz = -2; gz <= 2; gz++) { rc.set(new T.Vector3(dir * 4, pl[1] + gy * h / 2, pl[2] + gz * w / 4), new T.Vector3(-dir, 0, 0)); var hit = rc.intersectObject(mesh, false)[0]; if (hit && (far === null || hit.point.x * dir > far * dir)) far = hit.point.x; }
-        if (far === null) return;
+        if (md.pf) far = md.pf[pn]; else for (var gy = -1; gy <= 1; gy++) for (var gz = -2; gz <= 2; gz++) { rc.set(new T.Vector3(dir * 4, pl[1] + gy * h / 2, pl[2] + gz * w / 4), new T.Vector3(-dir, 0, 0)); var hit = rc.intersectObject(mesh, false)[0]; if (hit && (far === null || hit.point.x * dir > far * dir)) far = hit.point.x; }
+        if (window.BV_BAKE) (md.__pf = md.__pf || [])[pn] = far;
+        if (far === null || far === undefined) return;
         var bk = new T.Mesh(new T.BoxGeometry(.02, h + .014, w + .014), bkm); bk.position.set(far + dir * .008, pl[1], pl[2]); group.add(bk);
         var pp = new T.Mesh(new T.PlaneGeometry(w, h), pm); pp.rotation.y = dir < 0 ? -Math.PI / 2 : Math.PI / 2; pp.position.set(far + dir * .0195, pl[1], pl[2]); group.add(pp);
       });
     }
     /* lampen: straal van voor en van achter op de carrosserie, op de opgegeven hoogte en breedte */
     var scanLamps = { head: [], tail: [] }, lmp = md.lamps || { h: [[H * .52, W * .34]], t: [[H * .66, W * .28]] }, rc2 = new T.Raycaster(); geo.computeBoundingSphere(); geo.computeBoundingBox();
-    [['head', lmp.h, -1], ['tail', lmp.t, 1]].forEach(function (k) { k[1].forEach(function (q) { [1, -1].forEach(function (sd) {
+    if (md.lpos) ['head', 'tail'].forEach(function (nm) { scanLamps[nm] = md.lpos[nm].map(function (v) { return new T.Vector3(v[0], v[1], v[2]); }); });
+    else [['head', lmp.h, -1], ['tail', lmp.t, 1]].forEach(function (k) { k[1].forEach(function (q) { [1, -1].forEach(function (sd) {
       rc2.set(new T.Vector3(k[2] * L, q[0], sd * q[1]), new T.Vector3(-k[2], 0, 0)); var hit = rc2.intersectObject(mesh, false)[0];
       scanLamps[k[0]].push(hit ? new T.Vector3(hit.point.x + k[2] * .04, q[0], sd * q[1]) : new T.Vector3(k[2] * (L / 2 - .3), q[0], sd * q[1]));
     }); }); });
+    if (window.BV_BAKE) md.__lpos = { head: scanLamps.head.map(function (v) { return [v.x, v.y, v.z]; }), tail: scanLamps.tail.map(function (v) { return [v.x, v.y, v.z]; }) };
     if (md.cut) {
       /* wielen lossnijden uit de scan zodat ze kunnen draaien */
       var ix = geo.index.array, pa = geo.attributes.position.array, ct = md.cut, body = [], wi2 = [[], [], [], []], r2 = ct.r * ct.r, q, a3, w3, inside, c3, vx, vy, vz;
-      for (q = 0; q < ix.length; q += 3) {
+      if (md.parts) { var o4 = 0, cutP = function (n5) { var s = ix.subarray(o4, o4 + md.parts[n5]); o4 += md.parts[n5]; return s; }; body = cutP(0); wi2 = [cutP(1), cutP(2), cutP(3), cutP(4)]; }
+      else for (q = 0; q < ix.length; q += 3) {
         w3 = -1;
         for (c3 = 0; c3 < 3; c3++) {
           a3 = ix[q + c3] * 3; vx = pa[a3]; vy = pa[a3 + 1]; vz = pa[a3 + 2]; inside = -1;
@@ -614,9 +624,10 @@
         }
         var tg = w3 < 0 ? body : wi2[w3]; tg.push(ix[q], ix[q + 1], ix[q + 2]);
       }
-      geo.setIndex(body);
+      if (window.BV_BAKE) md.__parts = [body].concat(wi2);
+      geo.setIndex(md.parts ? new T.BufferAttribute(body, 1) : body);
       wi2.forEach(function (arr, n4) {
-        if (!arr.length) return; var wg = new T.BufferGeometry(); ['position', 'normal', 'uv'].forEach(function (nm) { wg.setAttribute(nm, geo.attributes[nm]); }); wg.setIndex(arr);
+        if (!arr.length) return; var wg = new T.BufferGeometry(); ['position', 'normal', 'uv'].forEach(function (nm) { wg.setAttribute(nm, geo.attributes[nm]); }); wg.setIndex(md.parts ? new T.BufferAttribute(arr, 1) : arr);
         var cx4 = ct.x[n4 >> 1], hold = new T.Group(), wm = new T.Mesh(wg, mat); wm.frustumCulled = false; wm.position.set(-cx4, -ct.y, 0);
         hold.position.set(cx4, ct.y, 0); hold.name = 'bvwheel'; hold.userData.sgn = 1; hold.add(wm); group.add(hold); wheels.push(hold);
       });

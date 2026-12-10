@@ -10,7 +10,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Michroma&family=Open+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=13">
+<link rel="stylesheet" href="css/style.css?v=15">
+<script src="js/models/sizes.js?v=14"></script>
+<script src="js/modelload.js?v=14"></script>
+<script>/* de eerste auto alvast ophalen: telefoon krijgt de lichtere versie */
+(function(){var k="ferrari-sf90-stradale"+(window.matchMedia&&window.matchMedia("(max-width: 760px)").matches?"-m":"");window.BV_FIRST=BVLoad("js/models/"+k+".js?v=14",(window.BV_SIZES||{})[k]);})();</script>
 </head>
 <body>
 
@@ -73,11 +77,13 @@
   </div>
   <div class="fade" id="fade" aria-hidden="true"></div>
   <div class="flash" id="flash" aria-hidden="true"></div>
-  <div class="loader" id="loader" hidden role="status" aria-live="polite">
-    <div class="ld-ring"></div>
-    <div class="ld-bar"><b></b></div>
-    <p id="ldText"></p>
+  <div class="loader on" id="loader" role="status">
+    <div class="ld-logo" aria-hidden="true"><img src="img/logo.svg" alt=""><img class="ld-fill" src="img/logo.svg" alt=""></div>
+    <b class="ld-pct" id="ldPct" aria-hidden="true">0%</b>
+    <p id="ldText" aria-live="polite">Ferrari SF90 Stradale wordt geladen</p>
   </div>
+  <script>/* laadscherm staat er meteen: het percentage loopt al voordat de rest van de site klaar is */
+  (function(){var r=window.BV_FIRST,l=document.getElementById('loader'),e=document.getElementById('ldPct');if(!r||!l)return;r.cb=function(){if(r.size&&r.loaded){var v=Math.min(94,r.loaded/r.size*94);l.style.setProperty('--p',v.toFixed(1));e.textContent=Math.round(v)+'%';}};r.cb();})();</script>
 </section>
 
 <section class="trust" aria-label="Waarom VDM Cars"><div><b>3.500 m² showroom</b><span>Centraal in Nederland, in Houten</span></div><div><b>Luxe en exclusief</b><span>Ferrari, Lamborghini, Porsche en meer</span></div><div><b>Consignatieverkoop</b><span>Wij verkopen ook uw auto</span></div><div><b>Proefrit op afspraak</b><span>De auto staat voor u klaar</span></div></section>
@@ -175,10 +181,10 @@
 </div>
 
 <script src="js/three.min.js"></script>
-<script src="js/site.js?v=11"></script>
-<script src="js/cars.js?v=11"></script>
-<script src="js/carbuilder.js?v=11"></script>
-<script src="js/drive.js?v=11"></script>
-<script src="js/app.js?v=11"></script>
+<script src="js/site.js?v=14"></script>
+<script src="js/cars.js?v=14"></script>
+<script src="js/carbuilder.js?v=14"></script>
+<script src="js/drive.js?v=14"></script>
+<script src="js/app.js?v=15"></script>
 </body>
 </html>
