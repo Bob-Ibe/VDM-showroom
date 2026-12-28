@@ -10,8 +10,18 @@
 
   /* ---------- three: basis ---------- */
   var renderer, ok = true;
-  try { renderer = new T.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: 'high-performance' }); }
-  catch (e) { ok = false; }
+  /* lukt 3D niet meteen, dan nog twee keer met lichtere instellingen */
+  [{ antialias: true, powerPreference: 'high-performance' }, { antialias: true }, { antialias: false, powerPreference: 'low-power' }].some(function (o) {
+    o.canvas = canvas; try { renderer = new T.WebGLRenderer(o); return true; } catch (e) { renderer = null; return false; }
+  });
+  ok = !!renderer;
+  /* nooit een foto in plaats van de 3D-auto: zeg eerlijk dat 3D uitstaat */
+  function no3D() {
+    var d = document.createElement('div'); d.setAttribute('role', 'status');
+    d.style.cssText = 'position:absolute;left:50%;top:49%;transform:translate(-50%,-50%);z-index:6;width:min(340px,82%);padding:22px;text-align:center;background:rgba(12,12,12,.92);border:1px solid rgba(255,255,255,.25);color:#fff;font-size:16px;line-height:1.5';
+    d.innerHTML = '<p style="margin:0 0 14px">De 3D-auto kan niet laden, omdat 3D in deze browser uitstaat. Sluit de browser helemaal af en open de pagina opnieuw, of probeer een andere browser.</p><button type="button" class="btn btn-dark">Probeer opnieuw</button>';
+    d.querySelector('button').onclick = function () { location.reload(); }; stageEl.appendChild(d);
+  }
   var scene, camera, pivot, floorShadow, glowTex, panoScene, panoCam, panoMesh, sprites = [];
   var keyL, rimL, hemiL, showEnv, showGroup, mirrorLines = null, ENVS = window.BVDrive ? window.BVDrive.ENVS : [];
   var drive = { on: false, stopping: false, amt: 0, v: 0, slider: 0, s: 0, acc: 0, ramp: null, top: 300 };
@@ -496,7 +506,6 @@
       stageEl.classList.remove('is-switching');
     }, 180);
     loadCar3D(); drawTacho(); setRpm(0);
-    if (!ok) { canvas.style.background = 'url(' + c.cut + ') center 55% / min(80%, 900px) no-repeat'; }
     orbit.auto = true; orbit.zoom = 1; orbit.el = .2;
     document.querySelectorAll('.thumb').forEach(function (t, k) { t.classList.toggle('active', k === cur); t.setAttribute('aria-selected', k === cur); if (k === cur && t.scrollIntoView) { var p = t.parentNode; p.scrollTo({ left: t.offsetLeft - p.clientWidth / 2 + t.clientWidth / 2, behavior: 'smooth' }); } });
     fillDetail(c);
@@ -691,7 +700,7 @@
   /* ---------- start ---------- */
   buildLists();
   if (ok) { initThree(); resize(); window.addEventListener('resize', resize); if ('ResizeObserver' in window) new ResizeObserver(resize).observe(canvas); }
-  else { stageEl.classList.add('no-3d'); hideLoader(); }
+  else { stageEl.classList.add('no-3d'); no3D(); hideLoader(); }
   select(0);
   requestAnimationFrame(frame);
   setTimeout(function () { }, 6000);
